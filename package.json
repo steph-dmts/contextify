@@ -1,0 +1,13 @@
+{
+  "name": "contextify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Contextify : context-aware identity management",
+  "scripts": {
+    "dev:server": "cd server && npm run dev",
+    "dev": "npm run dev:server",
+    "migrate": "cd server && npm run migrate",
+    "seed": "cd server && npm run seed",
+    "test": "cd server && npm test"
+  }
+}
