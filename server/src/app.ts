@@ -1,7 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { pool } from "./db/pool";
+import { Pool } from "pg";
 import { errorHandler } from "./middleware/errorHandler";
 import { createApiKeyMiddleware } from "./middleware/apiKeyMiddleware";
 
@@ -21,50 +21,52 @@ import { retrievalRoutes } from "./routes/retrieval";
 import { negotiateRoutes } from "./routes/negotiate";
 import { auditRoutes } from "./routes/audit";
 
-const app = express();
+export function createApp(dbPool: Pool) {
+  const app = express();
 
-app.use(helmet());
-app.use(express.json());
-app.use(
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }),
-);
+  app.use(helmet());
+  app.use(express.json());
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 100,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
 
-const userRepo = new UserRepository(pool);
-const identityRepo = new IdentityRepository(pool);
-const contextRepo = new ContextRepository(pool);
-const applicationRepo = new ApplicationRepository(pool);
-const permissionRepo = new PermissionRepository(pool);
-const auditRepo = new AuditRepository(pool);
+  const userRepo = new UserRepository(dbPool);
+  const identityRepo = new IdentityRepository(dbPool);
+  const contextRepo = new ContextRepository(dbPool);
+  const applicationRepo = new ApplicationRepository(dbPool);
+  const permissionRepo = new PermissionRepository(dbPool);
+  const auditRepo = new AuditRepository(dbPool);
 
-const apiKeyMiddleware = createApiKeyMiddleware(applicationRepo);
+  const apiKeyMiddleware = createApiKeyMiddleware(applicationRepo);
 
-app.get("/api/v1/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
-});
+  app.get("/api/v1/health", (_req, res) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
 
-app.use("/api/v1/auth", authRoutes(userRepo));
-app.use("/api/v1/identities", identityRoutes(identityRepo, contextRepo));
-app.use("/api/v1/contexts", contextRoutes(contextRepo));
-app.use("/api/v1/applications", applicationRoutes(applicationRepo));
-app.use(
-  "/api/v1/permissions",
-  permissionRoutes(permissionRepo, applicationRepo, contextRepo),
-);
-app.use(
-  "/api/v1/users",
-  retrievalRoutes(identityRepo, permissionRepo, auditRepo, apiKeyMiddleware),
-);
-app.use(
-  "/api/v1/users",
-  negotiateRoutes(identityRepo, permissionRepo, auditRepo, apiKeyMiddleware),
-);
-app.use("/api/v1/audit", auditRoutes(auditRepo));
+  app.use("/api/v1/auth", authRoutes(userRepo));
+  app.use("/api/v1/identities", identityRoutes(identityRepo, contextRepo));
+  app.use("/api/v1/contexts", contextRoutes(contextRepo));
+  app.use("/api/v1/applications", applicationRoutes(applicationRepo));
+  app.use(
+    "/api/v1/permissions",
+    permissionRoutes(permissionRepo, applicationRepo, contextRepo),
+  );
+  app.use(
+    "/api/v1/users",
+    retrievalRoutes(identityRepo, permissionRepo, auditRepo, apiKeyMiddleware),
+  );
+  app.use(
+    "/api/v1/users",
+    negotiateRoutes(identityRepo, permissionRepo, auditRepo, apiKeyMiddleware),
+  );
+  app.use("/api/v1/audit", auditRoutes(auditRepo));
 
-app.use(errorHandler);
+  app.use(errorHandler);
 
-export { app };
+  return app;
+}

@@ -11,5 +11,8 @@
     "migrate": "cd server && npm run migrate",
     "seed": "cd server && npm run seed",
     "test": "cd server && npm test"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.0"
   }
 }

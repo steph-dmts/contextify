@@ -1,9 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { pool } from './pool';
+import { Pool } from 'pg';
+import { pool as defaultPool } from './pool';
 
-async function migrate() {
-  await pool.query(`
+export async function migrate(dbPool: Pool) {
+  await dbPool.query(`
     CREATE TABLE IF NOT EXISTS _migrations (
       id SERIAL PRIMARY KEY,
       name VARCHAR(255) NOT NULL UNIQUE,
@@ -11,7 +12,7 @@ async function migrate() {
     )
   `);
 
-  const { rows: ran } = await pool.query('SELECT name FROM _migrations ORDER BY id');
+  const { rows: ran } = await dbPool.query('SELECT name FROM _migrations ORDER BY id');
   const alreadyRan = new Set(ran.map((r) => r.name));
 
   const migrationsDir = path.join(__dirname, 'migrations');
@@ -27,16 +28,19 @@ async function migrate() {
 
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
     console.log(`Running ${file}...`);
-    await pool.query(sql);
-    await pool.query('INSERT INTO _migrations (name) VALUES ($1)', [file]);
+    await dbPool.query(sql);
+    await dbPool.query('INSERT INTO _migrations (name) VALUES ($1)', [file]);
     console.log(`  Done.`);
   }
 
   console.log('All migrations complete.');
-  await pool.end();
 }
 
-migrate().catch((err) => {
-  console.error('Migration failed:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  migrate(defaultPool)
+    .then(() => defaultPool.end())
+    .catch((err) => {
+      console.error('Migration failed:', err);
+      process.exit(1);
+    });
+}

@@ -1,4 +1,5 @@
-import { pool } from './pool';
+import { Pool } from 'pg';
+import { pool as defaultPool } from './pool';
 
 const contexts = [
   {
@@ -43,11 +44,11 @@ const contexts = [
   }
 ];
 
-async function seed() {
+export async function seed(dbPool: Pool) {
   console.log('Seeding database...');
 
   for (const ctx of contexts) {
-    await pool.query(
+    await dbPool.query(
       `INSERT INTO contexts (name, description, schema_definition)
        VALUES ($1, $2, $3)
        ON CONFLICT (name) DO NOTHING`,
@@ -57,10 +58,13 @@ async function seed() {
   }
 
   console.log('Seeding complete.');
-  await pool.end();
 }
 
-seed().catch((err) => {
-  console.error('Seeding failed:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  seed(defaultPool)
+    .then(() => defaultPool.end())
+    .catch((err) => {
+      console.error('Seeding failed:', err);
+      process.exit(1);
+    });
+}
